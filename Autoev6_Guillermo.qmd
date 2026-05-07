@@ -608,3 +608,100 @@ plot(pronostico, main="Pronóstico (0,1,0) (0,1,1)")
 
 
 
+
+## Descomposición trimestral de la serie
+**Realice una descomposición temporal de la serie de datos trimestrales, representela gráficamente, extraiga su ciclo-tendencia y estacionalidad, utilice RJDemetra y Prophet. Explique la intervención que propone RJDemetra. Muestre el resultado obtenido. Compare los resultados de este pronóstico con los del punto anterior.**
+
+RJDemetra es la interfaz de R para JDemetra+, que es el software estándar de la Unión Europea para el ajuste estacional y la descomposición de series temporales.
+
+Su gran ventaja es que no solo hace un modelo ARIMA, sino que realiza un proceso automático y extremadamente riguroso de:
+
+- Detección de Outliers: Identifica saltos bruscos (como el COVID-19) que podrían arruinar el modelo.
+
+- Efectos de Calendario: Ajusta si un mes tuvo más lunes o festivos de lo normal.
+
+- Descomposición: Separa el PIB en su tendencia real, su ciclo estacional y el ruido.
+
+
+
+
+```{r}
+library(RJDemetra)
+# Aplicamos spec ="RSA3" para elegir automáticamente el mejor modelo ARIMA, detectar y corregir valores atípicos (outliers), 
+# y realizar un test de estacionalidad.
+spec_ts <- tramoseats_spec(spec ="RSA3")
+# le pasamos a nuestra serie el spec calculado (spec_ts)
+mod5 <- tramoseats(serie.t, spec = spec_ts)
+mod5
+```
+
+Ahora aplicamos la librería prophet.
+
+Prophet es una librería de código abierto desarrollada por el equipo de Core Data Science de Facebook. Su objetivo es hacer que el pronóstico de series temporales sea "fácil y automático".
+
+Sus ventajas son: 
+
+- Robustez: Maneja increíblemente bien los valores atípicos (como la caída del PIB en 2020) y los datos faltantes.
+
+- Flexibilidad: A diferencia de ARIMA, que se "rompe" si hay huecos, Prophet trata el tiempo como una curva continua.
+
+- Componentes humanos: Permite añadir fácilmente efectos de festivos (como Navidad o el Día de Acción de Gracias) que suelen afectar mucho al consumo y al PIB.
+
+
+```{r}
+library(prophet)
+ds = seq(as.Date('2002-01-01'), by ='quarter', length.out = length(serie.t))
+PIB=data.frame(ds, y = as.numeric(serie.t))
+colnames(PIB)=c("ds","y")
+head(PIB)
+```
+
+```{r}
+m <- prophet(PIB)
+```
+
+```{r}
+future <- make_future_dataframe(m, periods =3, freq ="quarter", include_history = TRUE)
+head(future)
+```
+
+
+```{r}
+fcs_php <- predict(m, future)
+head(fcs_php)
+```
+
+```{r}
+plot(m, fcs_php)
+prophet_plot_components(m, fcs_php)
+```
+A continuación, se muestra una tabla con todos los pronósticos realizados, para elegir el mejor:
+
+```{r}
+time = tail(future$ds,3)
+pronostico_php_df <- data.frame(prophet = tail(fcs_php$yhat,3))
+pronostico_rj_df <- data.frame(rj = head(mod5$final$forecasts[,1],3))
+pronostico_forecast_df =data.frame(pronostico$mean)
+pronosticos <- data.frame(time,pronostico_forecast_df,pronostico_php_df$prophet,pronostico_rj_df)
+colnames(pronosticos) <- c("time", "forecast", "prophet", "rj")
+pronosticos
+```
+
+Obtenemos los errores absolutos entre la serie original y los pronósticos:
+
+```{r}
+prophet_error=sum(abs(serie.t-c(fcs_php$yhat)[1:93]))
+prophet_error
+```
+
+```{r}
+rj_error=sum(abs(serie.t- mod5$decomposition$components[,1]))
+rj_error
+```
+
+```{r}
+arima_error=sum(abs(serie.t- mod4$fitted))
+arima_error
+```
+
+Como vemos, el mejor es el RJDemetra.
