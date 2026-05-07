@@ -1,0 +1,610 @@
+---
+title: "Autoevaluación: Módulo 6"
+subtitle: "Series Temporales"
+author: "Guillermo"
+date: last-modified
+date-format: "DD [de] MMMM, YYYY"
+lang: es
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: nightly
+    fontsize: 1.1em
+    code-fold: true
+    code-summary: "Ver código fuente"
+    code-copy: true
+    code-tools: true
+    code-line-numbers: true
+    toc: true
+    toc-location: left
+    toc-title: "Contenido"
+    toc-depth: 3
+    smooth-scroll: true
+    anchor-sections: true
+    link-external-newwindow: true
+    number-sections: true
+    embed-resources: true
+editor: visual
+---
+
+## Lectura de datos
+
+**Procedemos a descargar una serie temporal directamente desde el sitio web del Banco de la Reserva Federal de St.Louis (FRED), usando la librería “quantmod”. Analice y represente en formato `ts` la serie trimestral del PIB USA. Obtenga a partir de ella una serie anual, muéstrela, y represéntela. Justifique la función utilizada para realizar la agregación**
+
+
+
+La librería quantmod (Quantitative Financial Modelling Framework) se utiliza para el análisis financiero cuantitativo. Permite descargar datos, realizar análisis técnicos y crear gráficos de series temporales de forma sencilla.
+
+Usamos el ticker ND000334Q, que corresponde al Producto Interior Bruto (PIB) Real de los Estados Unidos (medido en miles de millones de dólares). La fuente de los datos será FRED (Federal Reserve Economic Data), un enorme banco de datos mantenido por el Banco de la Reserva Federal de San Luis.
+
+El PIB (Producto Interior Bruto) es el indicador económico fundamental que mide la riqueza generada por un país durante un periodo determinado (generalmente un trimestre o un año). Mide el valor monetario de **todos** los bienes y servicios finales producidos dentro de las fronteras de un país. Si el PIB sube, la economía crece y suele haber más empleo; si baja, se habla de recesión.
+
+Generalmente, suele utilizarse la siguiente identidad macroeconómica:
+
+$$PIB = C + I + G + (X - M)$$
+
+donde
+
+-   $C$: Consumo de las familias.
+
+-   $I$: Inversión de las empresas.
+
+-   $G$: Gasto público del Gobierno.
+
+-   $X - M$: Exportaciones netas (lo que se vende al exterior menos lo que se compra).
+
+Cargamos los datos:
+
+```{r}
+#| message: false
+#| warning: false
+library(quantmod)
+getSymbols('ND000334Q', src='FRED')
+```
+
+
+Ahora, convertimos los datos a serie temporal, mediante la función `ts()`
+
+```{r}
+# frequency=4 indica que son datos trimestrales (4 por año). 
+# con start = c(2002,1) indicamos que empiece en 2002 y en el primer tirmestre, 1, de los 4 posibles (según frequency)
+serie.t <- ts(ND000334Q, start = c(2002,1), frequency=4) 
+plot(serie.t, 
+     main="PIB real en EE.UU", 
+     xlab="Fecha", 
+     ylab="Billones de dolares")
+```
+
+Si nos fijamos solo en un año, veremos que este tiene los 4 trimestres (como le hemos indicado):
+
+```{r}
+serie.2025 <- window(serie.t, start = c(2025, 1), end = c(2025, 4))
+
+# Mostramos los datos en la consola para verificar
+print(serie.2025)
+
+# Graficamos ese año específico
+plot(serie.2025, 
+     type = "o", 
+     main = "PIB Real EE.UU. - Detalle Año 2025", 
+     xlab = "Trimestres", 
+     ylab = "Billones de dólares",
+     col = "blue", 
+     pch = 16)
+```
+
+Ahora, **compactamos los datos** para convertirlos en **anuales** (la suma de los cuatro trimestres): La función `aggregate()` aplicada a una serie temporal (ts) sirve para cambiar su periodicidad (frecuencia). Mediante `nfrequency = 1` le indicamos que ahora queremos una sola observación por año. Es decir, la convertimos en una serie anual. Con `FUN=sum` le indicamos cómo combinar los cuatro trimestres de cada año para obtener el valor anual: sumando los valores de los 4 trimestres. En el caso del PIB, esto devuelve el PIB total acumulado del año.
+
+```{r}
+serie.a=aggregate(serie.t, nfrequency =1, FUN = sum)
+serie.a # Devolvemos la serie
+```
+
+Como vemos, tenemos una lista de años con un único valor, que es la suma de lo ocurrido en dicho año.
+
+```{r}
+plot(serie.a, 
+     main="PIB real en EE.UU", 
+     xlab="Fecha", 
+     ylab="Billones de dólares")
+```
+
+Nótese la diferencia en la escala del eje Y entre ambas gráficas: La primera va entre 3.500 y 6.000; mientras que la última llega hasta 24.000. en la primera se muestra solo lo que se produce en un trimestre, mientras que en la última se muestra la suma de los cuatro trimestres.
+
+
+
+
+
+
+
+## Suavizado de medias móviles centradas
+**Realice un suavizado de medias móviles centradas en la serie trimestral. Comente cómo ha seleccionado el orden de la media móvil del alisado. Responda cuántas observaciones se pierden en las observaciones iniciales y finales de cada una de ellas**
+
+
+Una **media móvil** es una técnica de suavizado que sirve para reducir el "ruido" o las fluctuaciones rápidas de una serie temporal. Su objetivo es que podamos ver la tendencia de fondo (hacia dónde va realmente el gráfico) sin que los altibajos temporales distorsionen.
+
+para ello, usamos la librería vars, que es la herramienta estándar en R para trabajar con modelos de Vectores Autorregresivos (VAR).
+
+```{r}
+#| message: false
+#| warning: false
+library(vars)
+```
+
+```{r}
+plot(serie.t, 
+     main='PIB real USA', 
+     xlab='Año', 
+     ylab='Billones de dólares')
+
+# Aquí apicamos la medai móvil
+# Como la serie temporal es trimestral, indicamos que calcule el promedio de cada año completo (4 trimestres)
+# Con align="center" indicamos que el promedio se coloque en el centro del periodo
+lines(rollmean(serie.t, 4, align="center"), 
+      col="red", lwd=2)
+
+legend("topleft", 
+       c("Original","M(4)"),# M(4) indica que estamos promediando 4 periodos
+       lwd=c(1,2,2), 
+       col=c("black","red"))
+
+grid()
+```
+
+
+
+
+
+
+## Suavizado de la serie mediante un kernel
+
+**Realice un suavizado de la serie trimestral utilizando un kernel, con núcleo gaussiano. Presente gráficamente los resultados y explique el criterio que ha utilizado para obtener el suavizado (bandwidth) más adecuado. ¿Se pierden datos con este suavizado? Utilice también un procedimiento automático para obtener el ancho de ventana.**
+
+
+
+Un kernel (o núcleo) es una función matemática de ponderación. Cuando calculamos la media móvil anteriormente, le dimos la misma importancia (mismo peso) a los 4 trimestres. Un kernel, en cambio, es una "ventana" que se desliza por los datos y decide que:
+
+-   Los datos cercanos al punto que estamos analizando tienen mucha importancia.
+
+-   Los datos lejanos tienen poca o ninguna importancia.
+
+En lugar de un corte abrupto (como el de la media móvil), el kernel asigna pesos de forma gradual.
+
+Un núcelo Gaussiano es un kernel que tiene la forma de campana de Gauss (distribución normal).\
+Matemáticamente, para un punto $u$, el peso viene dado por: $$K(u) = \frac{1}{\sqrt{2\pi}} e^{-\frac{1}{2}u^2}$$
+
+Esto implica que, para nuestro gráfico, el suavizado será muy fluido. A diferencia de otros métodos que pueden dejar pequeñas "jorobas" o esquinas, el núcleo gaussiano es el muy bueno suavizando. Elimina el efecto "serrucho" de la serie de PIB de forma muy elegante, porque los pesos decaen de forma exponencial y suave a medida que nos alejamos del centro.
+
+```{r}
+# Definimos el índice dinámicamente basado en la longitud real de serie.t
+indice <- seq_along(serie.t) 
+
+plot(indice, serie.t, 
+     ylab="PIB", xlab="Índice", 
+     main="Regresión kernel con diferentes parámetros de suavizado", 
+     type="l", lwd=2, col="gray40")
+
+# Añadimos las líneas de suavizado
+lines(ksmooth(indice, serie.t, "normal", bandwidth = 4),  col = "firebrick", lwd = 2)
+lines(ksmooth(indice, serie.t, "normal", bandwidth = 8),  col = "forestgreen", lwd = 2)
+lines(ksmooth(indice, serie.t, "normal", bandwidth = 12), col = "royalblue", lwd = 2)
+
+# Un toque extra: una leyenda para que se entienda el gráfico
+legend("topleft", legend=c("Datos", "BW 4", "BW 8", "BW 12"), 
+       col=c("gray40", "firebrick", "forestgreen", "royalblue"), lty=1, lwd=2, bty="n")
+```
+
+Como vemos, los diferentes valores de BW arrojan resultados diferentes. Quizá podríamos decir que BW = 4 y BW = 12 están infra suavizando y sobre suavizando, respectivamente. Podríamos quedarnos, entonces, con BW = 8: logra una línea curva suave (sin serrucho), pero es lo suficientemente flexible para hundirse y mostrar las crisis reales (como la de los índices 30 y 75) ligeramente mejor que la azul.
+
+Visualmente, observamos que se pierden datos en función del valor para BW que elijamos.
+
+Mediante la librería `KernSmooth`. Esta librería, en lugar de solo hacer promedios pesados, realiza pequeñas regresiones en cada punto, lo que evita mejor el efecto de borde. Con el código naterior, se tiene que elegir "a mano" el ancho de banda ($h$), mientras que con KernSmooth podemos hacer lo siguiente:
+
+```{r}
+#| message: false
+#| warning: false
+library(KernSmooth)
+
+```
+
+La función `dpill()` analiza la curvatura y el ruido de los datos para calcular el ancho de banda óptimo. En lugar de probar con 4, 8 o 12, esta función devuelve un número exacto que minimiza el error estadístico.
+
+```{r}
+plot(indice,serie.t, ylab="PIB", xlab="Indice", main="Regresión kernel con diferentes parámetros de suavizado", type="l")
+lines(ksmooth(indice, serie.t,"normal", bandwidth = dpill(indice, serie.t)), col =2)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Estudio de la estacionariedad y modelo ARIMA
+**Estudie la estacionariedad de la serie trimestral del PIB y proponga un modelo ARIMA.**
+
+Una serie temporal es **estacionaria** cuando sus propiedades estadísticas no cambian a lo largo del tiempo.\
+Para que una serie temporal sea estacionaria, debe cumplir tres condiciones:
+
+-   **Media constante**: No tiene tendencia (no sube ni baja de forma sostenida a largo plazo).
+
+-   **Varianza constante**: Los altibajos (volatilidad) tienen siempre más o menos la misma intensidad.
+
+-   **Autocovarianza constante**: La relación entre un dato y el anterior no depende del momento del tiempo en que nos encontremos.
+
+En nuestro caso, la serie del PIB NO es estacionaria, pues tiene una clara tendencia alcista (la media sube) y tiene \*estacionalidad\*\* (el efecto serrucho). Para poder usar un modelo ARIMA, primero deberemos "estacionarizarla".
+
+### ARIMA
+
+Un modelo **ARIMA** *(AutoRegressive Integrated Moving Average)* es un "todo en uno" que utiliza la propia historia de la serie para predecir sus valores futuros. Se define por tres parámetros: $(p, d, q)$
+
+-   **AR (AutoRegresivo -** $p$): Indica que el valor de hoy depende de los valores de ayer, antes de ayer, etc.
+
+    -   $p$ es el número de retardos (pasos atrás) que el modelo observa.
+
+-   **I (Integrado -** $d$): Es la solución a la falta de estacionariedad. Si la serie tiene tendencia (como en este caso), el modelo calcula la diferencia entre datos consecutivos para volverla plana.
+
+    -   $d$ es el número de veces que tenemos que restar los datos para que la serie sea estacionaria.
+
+-   **MA (Media Móvil -** $q$): No es lo mismo que la media móvil (rollmean). En ARIMA, el componente MA dice que el valor de hoy depende de los errores de predicción pasados (los "sustos" o shocks inesperados que recibió la economía, en este caso).
+
+    -   $q$ es el número de errores pasados que afectan al presente.
+
+Un modelo ARIMA simplificado tiene la expresión matemática siguiente:
+
+$$\hat{y}_t = \mu + \phi_1 y_{t-1} + \dots + \phi_p y_{t-p} - \theta_1 e_{t-1} - \dots - \theta_q e_{t-q}$$ Donde los $\phi$ son los pesos de los valores pasados y los $\theta$ son los pesos de los errores pasados.
+
+```{r}
+#| message: false
+#| warning: false
+library(forecast)
+library(tseries) # Para el test estadístico de Dickey-Fuller para validar la estacionariedad
+```
+
+Aplicamos el test de Dickey-Fuller (ADF) para examinar si la serie tiene una "raíz unitaria" (es decir, si no es estacionaria). Si $p-valor < 0.05$, la serie es estacionaria:
+
+```{r}
+# Test de Augmented Dickey-Fuller (ADF)
+adf.test(serie.t, alternative = "stationary")
+```
+
+Como esperábamos, obtenemos un valor $p-valor > 0.05$, por lo que la serie no es estacionaria.
+
+Ahora, para solucionar la no estacionariedad de la serie, debemos aplicar lo que se conoce como **diferenciación**:
+
+```{r}
+# Diferenciación ordinaria
+ndiffs(serie.t)
+```
+
+Matemáticamente, esta función busca **raíces unitarias** en la serie(característica de series temporales no estacionarias, donde el valor actual depende del valor anterior más un término de error, provocando una tendencia estocástica (camino aleatorio)). La función `ndiffs` utiliza tests estadísticos (por defecto el test KPSS) para decidir cuántas veces se debe aplicar el operador de diferencia simple: $$\Delta y_t = y_t - y_{t-1}$$ El objetivo es eliminar la tendencia. Si el PIB sube año tras año, la media no es constante. Al restar el valor anterior, dejamos de ver "el nivel del PIB" y pasamos a ver "cuánto creció el PIB", lo cual suele ser mucho más estable (estacionario).
+
+La función devuelve un número entero ($d$). En este caso, da 1, lo que significa que con una resta es suficiente para "aplanar" la tendencia.
+
+```{r}
+# Diferenciación estacional
+nsdiffs(serie.t)
+```
+
+La función `nsdiffs` hace algo similar a la anterior, pero se enfoca en el ciclo. Utiliza tests como el de Canova-Hansen u OCSB para ver si el patrón estacional (el "serrucho") cambia con el tiempo. El operador que aplica es:
+
+$$\Delta_s y_t = y_t - y_{t-s}$$ Donde $s$ es la frecuencia (en nuestro caso, $s=4$ por los trimestres).
+
+El objetivo de esta función es eliminar la estacionalidad. En lugar de comparar el T2 de 2025 con el T1 de 2025, compara el T2 de 2025 con el T2 de 2024. Como resultado, devuelve el número de diferencias estacionales ($D$) necesarias. EN este caso, también 1.
+
+Ahora, creamos una nueva variable que contiene los cambios de un trimestre a otro, en lugar de los niveles absolutos del PIB. Matemáticamente: $$x_t = y_t - y_{t-1}$$.
+
+### Diferenciación regular
+
+```{r}
+x1 <- diff(serie.t)
+plot(x1)
+```
+
+Ahora, vamos a identificar la estructura del modelo ARIMA. Para ello, debemos conocer qué valores de $p$ (AR) y $q$ (MA) se deben elegir.
+
+-   **ACF** (Función de Autocorrelación): Mide la correlación entre el valor actual de la serie y sus valores pasados (retardos). Nos dice cuánto influye lo que pasó hace 1, 2 o 3 trimestres en lo que pasa hoy. Ayuda principalmente a identificar el parámetro $q$ (la parte de Media Móvil o MA).
+
+```{r}
+acf(x1)
+```
+
+Vemos que, como casi todas las barras se salen de las líneas, confirmamos que x1 NO es ruido blanco.
+
+```{r}
+# Aplicamos la fórmula de Bartlett
+acf(x1, ci.type = "ma")
+```
+
+Al ensancharse las bandas, somos "más tolerantes". Sin embargo, los picos anuales siguen saliéndose de las bandas, lo que significa que un modelo MA simple no es suficiente para explicar el PIB.
+
+Podemos aplicar la función Acf de la librería forecas, que es mejor que acf de R base, ya que elimina automáticamente la barra del Lag 0, que no sirve para nada y a veces engaña visualmente la escala:
+
+```{r}
+Acf(x1)
+```
+
+Como ya sabíamos por los resultados arrojados por la diferenciación (funciones `ndiffs` y `nsdiffs`), la serie x1 no es estacionaria. Debemos aplicar una diferencia estacional.
+
+-   **PACF** (Función de Autocorrelación Parcial): Hace lo mismo que la ACF, pero "limpia" la influencia de los retardos intermedios. Es decir, mide la relación directa entre el valor de hoy y el de hace 3 trimestres, eliminando el efecto que tuvieron el trimestre 1 y 2 de por medio. Ayuda a identificar el parámetro $p$ (la parte Autorregresiva o AR). Si las barras mueren tras el lag 1, es probable que sea un AR(1).
+
+```{r}
+pacf(x1)
+```
+
+```{r}
+Pacf(x1)
+```
+
+Los lags 1, 2 y 3 tienen picos negativos significativos (sobresalen de las líneas azules). Esto sugiere que el valor del PIB de hoy tiene una relación directa con lo que pasó en los tres trimestres inmediatamente anteriores. El lag 4 es el pico más alto, y es positivo. Al ser el retardo 4 en una serie trimestral, representa exactamente un año atrás. Esto confirma lo cisto con las funciones `nsdiff`, nos indica que existe una dependencia anual muy fuerte. El modelo no podrá predecir bien el "hoy" si no entiende que *el primer trimestre de este año está íntimamente ligado al primer trimestre del año pasado*.
+
+### Diferenciación estacional
+
+A diferencia de `diff(serie.t)` (que restaba trimestres consecutivos), ahora `diff(serie.t, 4)` resta el valor de un trimestre contra el mismo trimestre del año anterior. Matemáticamente: $$x2_t = y_t - y_{t-4}$$.
+
+Ahora los datos se comparan con el mismo periodo del año anterior.
+
+```{r}
+x2 <- diff(serie.t, 4)
+plot(x2)
+```
+
+De hecho, observamos con total claridad el "shock" del COVID-19. La caída brusca y la recuperación inmediata destacan como los puntos de mayor volatilidad en toda la historia de la serie, en 2020.
+
+```{r}
+acf(x2)
+```
+
+```{r}
+acf(x2, ci.type = "ma")
+```
+
+```{r}
+pacf(x2)
+```
+
+```{r}
+Acf(x2)
+```
+
+Ahora vemos picos significativos en los retardos 1 y 2 en ACF, y un pico negativo en el 4. Esto es normal; una vez que quitamos el "ruido" grande, empezamos a ver la verdadera estructura interna.
+
+```{r}
+Pacf(x2)
+```
+
+Como vemos con estas nuevas gráficas, los picos enormes que aparecían en los retardos 4, 8 y 12 han desaparecido. Esto confirma que la estacionalidad ha sido corregida exitosamente.
+
+Que la ACF muestre picos al principio y la PACF también, sugiere que el modelo final será un SARIMA con términos de corto plazo (como un AR(2) o un MA(2)) para capturar la inercia del PIB trimestre a trimestre.
+
+### Diferenciación regular y estacional
+
+Ahora, aplicamos simultáneamente los dos resultados que obtivimos con los tests: la diferenciación regular ($d=1$) y la diferenciación estacional ($D=1$).
+
+```{r}
+x1.1 <- diff(x1, 4)
+plot(x1.1)
+acf(x1.1)
+acf(x1.1, ci.type ="ma")
+pacf(x1.1)
+Acf(x1.1)
+Pacf(x1.1)
+```
+
+### Conclusión
+
+La serie trimestral original no es estacionaria en media, ya que presenta una tendencia marcada. Por lo tanto lo primero que hay que hacer es diferenciarla. La primera diferencia da una serie estacionaria en media, pero con mucha estructura en su FAC y FAP. Muestran la marcada estacionalidad de la serie que obligaría a plantear una diferencia estacional, o una diferencia estacional sobre la serie diferenciadacomo mejores alternativas.
+
+La serie de una diferencia estacional presenta la estructura propia de un ARMA: decae lentamente su FAC y la FAP muestra claramente un proceso AR regular de orden 1 y MA estacional de orden 1.
+
+La serie de una diferencia estacional presenta la estructura propia de un ARMA, decae lentamente su FAC y la FAP apunta a un proceso MA regular de orden 1 y MA estacional de orden 1. (Modelo de lineas aereas)
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Estudio de los resultados. Estacionariedad e invertibilidad
+
+**Estime y estudie los resultados de la serie del PIB. Demuestre que se cumplen las condiciones de estacionariedad o invertibilidad del modelo elegido. Compruebe con varios modelos similares**
+
+### Modelo 1
+
+Con la función `auto.arima()` buscamos automáticamente la mejor combinación de parámetros para un modelo ARIMA $(p, d, q)$ (y estacionales si aplica). Lo hace minimizando criterios de información, generalmente el AICc (Criterio de Información de Akaike corregido).
+
+Por defecto, la función usa un algoritmo "paso a paso" para ahorrar tiempo (stepwise = TRUE). Al ponerlo en FALSE, le obligamos a realizar una búsqueda exhaustiva por todas las combinaciones posibles. Es más lento, pero es mucho más probable que encuentre el modelo óptimo global.
+
+Con approximation = FALSE evitamos que el algoritmo use atajos matemáticos para acelerar el cálculo de la verosimilitud. Obtenemos así  resultados más exactos a cambio de un poco más de esfuerzo computacional.
+
+```{r}
+mod <- auto.arima(serie.t, stepwise = FALSE, approximation = FALSE)
+summary(mod)
+```
+
+Planteamos lo siguiente
+
+```{r}
+mod1 <- arima(serie.t, c(1, 0, 0), c(0, 1, 1), method = "ML")
+```
+
+
+```{r}
+mod1
+```
+Ahora, graficamos las raíces inversas de los polinomios característicos:
+
+```{r}
+plot(mod1)
+```
+Para que un modelo ARIMA sea válido, todos los puntos negros (las raíces inversas) deben caer estrictamente dentro del círculo unidad. Si un punto toca el borde o se sale del círculo, el modelo tiene problemas matemáticos graves y no sirve para predecir.
+
+Con el gráfico de la izquierda estamos viendo las **Inverse AR roots (Raíces Autoregresivas)**. Estas raíces evaúan la estacionariedad del modelo. *Un modelo estacionario es aquel cuyas propiedades (media, varianza) no cambian con el tiempo, lo cual es un requisito para que la parte AR (Autoregresiva) funcione.* Como vemos, en nuestro caso, cae sobre la línea unidad, por lo que debemos descartarlo.
+
+Con el gráfico de la derecha estamos viendo las **Inverse MA roots (Raíces de Media Móvil)**. Estas raíces evalúan la invertibilidad del modelo. *Un modelo invertible asegura que los errores recientes tienen más impacto que los errores de un pasado muy lejano. Si no es invertible, el modelo le daría la misma (o más) importancia a lo que pasó hace 10 años que a lo que pasó ayer.* Como vemos, nuestra imagen tiene 4 puntos porque se trata de un orden 4 (trimsetres).
+
+Como ya sabemos, el objetivo de cualquier modelo de series temporales es extraer todo el "patrón" matemático de los datos (la tendencia, la estacionalidad, los ciclos). Lo que sobra —los residuos o errores— debería ser basura aleatoria, lo que en estadística se conoce como "ruido blanco". Con el gráfico ACF siguiente, comprobamos si esos residuos son realmente ruido blanco o si todavía esconden algún patrón que el modelo no fue capaz de capturar.
+
+
+```{r}
+Acf(mod1$residuals)
+```
+Como vemos, ninguno de nuestros lags supera la línea de confianza, por lo que en la serie no hay autocorrelación significativa en los residuos, los errores son completamente aleatorios (son ruido blanco) y eu modelo ARIMA (mod1) ya ha extraído toda la información predictiva útil que había en la serie original.
+
+Ahora, mediante el gráfico PACF medimos la correlación directa o "pura". Es decir, calcula la relación entre hoy y hace 4 periodos, pero eliminando el "efecto dominó" o la influencia que pudieran estar causando los periodos intermedios (hace 1, 2 y 3 periodos).
+
+```{r}
+Pacf(mod1$residuals)
+```
+
+Observamos que todos los lags se mantienen también por debajo de la línea de confianza. 
+
+*Al tener tanto el gráfico ACF como el PACF completamente válidos (sin ningún pico significativo que rompa las líneas azules), podemos afirmar con total seguridad estadística que el modelo mod1 está bien ajustado. Los errores no tienen memoria ni patrones ocultos, lo que significa que estamos en la posición ideal para empezar a hacer pronósticos confiables.* 
+
+
+Ahora, vamos a comprobar si la distribución de los errores sigue una distribución normal:
+
+```{r}
+jarque.bera.test(mod1$residuals)
+```
+
+Como vemos, debemos rechazar la hipótesis nula, por lo que los datos no son normales. Sin embargo, seguimos confirmando que que los residuos son ruido blanco y no quedan ciclos ocultos por modelar.
+
+```{r}
+cpgram(mod1$residuals)
+```
+Por tanto, tenemos un buen modelo para predecir, ya que capturamos toda la dinámica de la serie. Sin embargo, como los residuos no son normales, los intervalos de confianza que obtengamos podrían ser muy inexactos.
+
+*El modelo ha extraído toda la información posible de la serie y es excelente para predecir el valor futuro, pero debemos ser cautelosos al interpretar los márgenes de error de esa predicción.*
+
+
+
+
+### Modelo 2
+
+Proponemos otro modelo, y procedemos de la misma manera:
+
+```{r}
+mod2 <- arima(serie.t, c(0,1,1), c(0,1,1))
+mod2
+```
+
+Como este modelo no tiene componente autorregresiva (AR), solo se grafican las raíces de media móvil (MA):
+
+```{r}
+plot(mod2)
+```
+Vemos pues que este modelo es perfectamente invertible y estable, aunque hay un punto muy cercano a cero, por lo que el coeficiente es casi cero.
+
+Continuamos con las gráficas:
+
+```{r}
+Acf(mod2$residuals)
+Pacf(mod2$residuals)
+```
+
+Como vemos, este modelo también logra capturar toda la estructura matemática de la serie. Los errores que deja son puro "ruido blanco".
+
+```{r}
+jarque.bera.test(mod2$residuals)
+```
+Los residuos siguen sin ser normales.
+
+```{r}
+cpgram(mod2$residuals)
+```
+
+
+
+
+### Modelo 3
+
+Continuamos con otro modelo. Procedemos igual:
+
+```{r}
+mod3 <- arima(serie.t, c(0,1,0), c(0,1,1))
+mod3
+```
+
+```{r}
+plot(mod3)
+Acf(mod3$residuals)
+Pacf(mod3$residuals)
+jarque.bera.test(mod3$residuals)
+cpgram(mod3$residuals)
+```
+
+Como vemos, este es el mejor modelo de los tres.
+
+
+
+
+
+
+
+## Modelo estimado automáticamente
+**Compare el modelo elegido con un modelo ARIMA estimado automáticamente y comente los resultadosobtenidos.**
+
+### Modelo 4
+
+```{r}
+mod4=auto.arima(serie.t)
+mod4
+```
+
+
+
+```{r}
+plot(mod4)
+Acf(mod4$residuals)
+Pacf(mod4$residuals)
+jarque.bera.test(mod4$residuals)
+cpgram(mod4$residuals)
+```
+
+
+La estiamción automática del modelo opta por una diferencia estacional, y un modelo (1,0,0)(0,1,1), con constante. Es estacionario e invertible. pero su AIC es mayor.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Pronóstico para lo que queda de año
+
+**Realice un pronóstico para lo que queda de año con el modelo ARIMA que haya considerado más adecuado. Represéntelo gráficamente con sus bandas de probabilidad.**
+
+```{r}
+pronostico <- forecast(mod3, 3, level=95)
+pronostico
+```
+
+```{r}
+plot(pronostico, main="Pronóstico (0,1,0) (0,1,1)")
+```
+
+
+
