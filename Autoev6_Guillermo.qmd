@@ -32,8 +32,6 @@ editor: visual
 
 **Procedemos a descargar una serie temporal directamente desde el sitio web del Banco de la Reserva Federal de St.Louis (FRED), usando la librería “quantmod”. Analice y represente en formato `ts` la serie trimestral del PIB USA. Obtenga a partir de ella una serie anual, muéstrela, y represéntela. Justifique la función utilizada para realizar la agregación**
 
-
-
 La librería quantmod (Quantitative Financial Modelling Framework) se utiliza para el análisis financiero cuantitativo. Permite descargar datos, realizar análisis técnicos y crear gráficos de series temporales de forma sencilla.
 
 Usamos el ticker ND000334Q, que corresponde al Producto Interior Bruto (PIB) Real de los Estados Unidos (medido en miles de millones de dólares). La fuente de los datos será FRED (Federal Reserve Economic Data), un enorme banco de datos mantenido por el Banco de la Reserva Federal de San Luis.
@@ -62,7 +60,6 @@ Cargamos los datos:
 library(quantmod)
 getSymbols('ND000334Q', src='FRED')
 ```
-
 
 Ahora, convertimos los datos a serie temporal, mediante la función `ts()`
 
@@ -112,15 +109,9 @@ plot(serie.a,
 
 Nótese la diferencia en la escala del eje Y entre ambas gráficas: La primera va entre 3.500 y 6.000; mientras que la última llega hasta 24.000. en la primera se muestra solo lo que se produce en un trimestre, mientras que en la última se muestra la suma de los cuatro trimestres.
 
-
-
-
-
-
-
 ## Suavizado de medias móviles centradas
-**Realice un suavizado de medias móviles centradas en la serie trimestral. Comente cómo ha seleccionado el orden de la media móvil del alisado. Responda cuántas observaciones se pierden en las observaciones iniciales y finales de cada una de ellas**
 
+**Realice un suavizado de medias móviles centradas en la serie trimestral. Comente cómo ha seleccionado el orden de la media móvil del alisado. Responda cuántas observaciones se pierden en las observaciones iniciales y finales de cada una de ellas**
 
 Una **media móvil** es una técnica de suavizado que sirve para reducir el "ruido" o las fluctuaciones rápidas de una serie temporal. Su objetivo es que podamos ver la tendencia de fondo (hacia dónde va realmente el gráfico) sin que los altibajos temporales distorsionen.
 
@@ -152,16 +143,9 @@ legend("topleft",
 grid()
 ```
 
-
-
-
-
-
 ## Suavizado de la serie mediante un kernel
 
 **Realice un suavizado de la serie trimestral utilizando un kernel, con núcleo gaussiano. Presente gráficamente los resultados y explique el criterio que ha utilizado para obtener el suavizado (bandwidth) más adecuado. ¿Se pierden datos con este suavizado? Utilice también un procedimiento automático para obtener el ancho de ventana.**
-
-
 
 Un kernel (o núcleo) es una función matemática de ponderación. Cuando calculamos la media móvil anteriormente, le dimos la misma importancia (mismo peso) a los 4 trimestres. Un kernel, en cambio, es una "ventana" que se desliza por los datos y decide que:
 
@@ -215,21 +199,8 @@ plot(indice,serie.t, ylab="PIB", xlab="Indice", main="Regresión kernel con dife
 lines(ksmooth(indice, serie.t,"normal", bandwidth = dpill(indice, serie.t)), col =2)
 ```
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## Estudio de la estacionariedad y modelo ARIMA
+
 **Estudie la estacionariedad de la serie trimestral del PIB y proponga un modelo ARIMA.**
 
 Una serie temporal es **estacionaria** cuando sus propiedades estadísticas no cambian a lo largo del tiempo.\
@@ -408,18 +379,6 @@ La serie de una diferencia estacional presenta la estructura propia de un ARMA: 
 
 La serie de una diferencia estacional presenta la estructura propia de un ARMA, decae lentamente su FAC y la FAP apunta a un proceso MA regular de orden 1 y MA estacional de orden 1. (Modelo de lineas aereas)
 
-
-
-
-
-
-
-
-
-
-
-
-
 ## Estudio de los resultados. Estacionariedad e invertibilidad
 
 **Estime y estudie los resultados de la serie del PIB. Demuestre que se cumplen las condiciones de estacionariedad o invertibilidad del modelo elegido. Compruebe con varios modelos similares**
@@ -430,7 +389,7 @@ Con la función `auto.arima()` buscamos automáticamente la mejor combinación d
 
 Por defecto, la función usa un algoritmo "paso a paso" para ahorrar tiempo (stepwise = TRUE). Al ponerlo en FALSE, le obligamos a realizar una búsqueda exhaustiva por todas las combinaciones posibles. Es más lento, pero es mucho más probable que encuentre el modelo óptimo global.
 
-Con approximation = FALSE evitamos que el algoritmo use atajos matemáticos para acelerar el cálculo de la verosimilitud. Obtenemos así  resultados más exactos a cambio de un poco más de esfuerzo computacional.
+Con approximation = FALSE evitamos que el algoritmo use atajos matemáticos para acelerar el cálculo de la verosimilitud. Obtenemos así resultados más exactos a cambio de un poco más de esfuerzo computacional.
 
 ```{r}
 mod <- auto.arima(serie.t, stepwise = FALSE, approximation = FALSE)
@@ -443,15 +402,16 @@ Planteamos lo siguiente
 mod1 <- arima(serie.t, c(1, 0, 0), c(0, 1, 1), method = "ML")
 ```
 
-
 ```{r}
 mod1
 ```
+
 Ahora, graficamos las raíces inversas de los polinomios característicos:
 
 ```{r}
 plot(mod1)
 ```
+
 Para que un modelo ARIMA sea válido, todos los puntos negros (las raíces inversas) deben caer estrictamente dentro del círculo unidad. Si un punto toca el borde o se sale del círculo, el modelo tiene problemas matemáticos graves y no sirve para predecir.
 
 Con el gráfico de la izquierda estamos viendo las **Inverse AR roots (Raíces Autoregresivas)**. Estas raíces evaúan la estacionariedad del modelo. *Un modelo estacionario es aquel cuyas propiedades (media, varianza) no cambian con el tiempo, lo cual es un requisito para que la parte AR (Autoregresiva) funcione.* Como vemos, en nuestro caso, cae sobre la línea unidad, por lo que debemos descartarlo.
@@ -460,10 +420,10 @@ Con el gráfico de la derecha estamos viendo las **Inverse MA roots (Raíces de 
 
 Como ya sabemos, el objetivo de cualquier modelo de series temporales es extraer todo el "patrón" matemático de los datos (la tendencia, la estacionalidad, los ciclos). Lo que sobra —los residuos o errores— debería ser basura aleatoria, lo que en estadística se conoce como "ruido blanco". Con el gráfico ACF siguiente, comprobamos si esos residuos son realmente ruido blanco o si todavía esconden algún patrón que el modelo no fue capaz de capturar.
 
-
 ```{r}
 Acf(mod1$residuals)
 ```
+
 Como vemos, ninguno de nuestros lags supera la línea de confianza, por lo que en la serie no hay autocorrelación significativa en los residuos, los errores son completamente aleatorios (son ruido blanco) y eu modelo ARIMA (mod1) ya ha extraído toda la información predictiva útil que había en la serie original.
 
 Ahora, mediante el gráfico PACF medimos la correlación directa o "pura". Es decir, calcula la relación entre hoy y hace 4 periodos, pero eliminando el "efecto dominó" o la influencia que pudieran estar causando los periodos intermedios (hace 1, 2 y 3 periodos).
@@ -472,10 +432,9 @@ Ahora, mediante el gráfico PACF medimos la correlación directa o "pura". Es de
 Pacf(mod1$residuals)
 ```
 
-Observamos que todos los lags se mantienen también por debajo de la línea de confianza. 
+Observamos que todos los lags se mantienen también por debajo de la línea de confianza.
 
-*Al tener tanto el gráfico ACF como el PACF completamente válidos (sin ningún pico significativo que rompa las líneas azules), podemos afirmar con total seguridad estadística que el modelo mod1 está bien ajustado. Los errores no tienen memoria ni patrones ocultos, lo que significa que estamos en la posición ideal para empezar a hacer pronósticos confiables.* 
-
+*Al tener tanto el gráfico ACF como el PACF completamente válidos (sin ningún pico significativo que rompa las líneas azules), podemos afirmar con total seguridad estadística que el modelo mod1 está bien ajustado. Los errores no tienen memoria ni patrones ocultos, lo que significa que estamos en la posición ideal para empezar a hacer pronósticos confiables.*
 
 Ahora, vamos a comprobar si la distribución de los errores sigue una distribución normal:
 
@@ -488,12 +447,10 @@ Como vemos, debemos rechazar la hipótesis nula, por lo que los datos no son nor
 ```{r}
 cpgram(mod1$residuals)
 ```
+
 Por tanto, tenemos un buen modelo para predecir, ya que capturamos toda la dinámica de la serie. Sin embargo, como los residuos no son normales, los intervalos de confianza que obtengamos podrían ser muy inexactos.
 
 *El modelo ha extraído toda la información posible de la serie y es excelente para predecir el valor futuro, pero debemos ser cautelosos al interpretar los márgenes de error de esa predicción.*
-
-
-
 
 ### Modelo 2
 
@@ -509,6 +466,7 @@ Como este modelo no tiene componente autorregresiva (AR), solo se grafican las r
 ```{r}
 plot(mod2)
 ```
+
 Vemos pues que este modelo es perfectamente invertible y estable, aunque hay un punto muy cercano a cero, por lo que el coeficiente es casi cero.
 
 Continuamos con las gráficas:
@@ -523,14 +481,12 @@ Como vemos, este modelo también logra capturar toda la estructura matemática d
 ```{r}
 jarque.bera.test(mod2$residuals)
 ```
+
 Los residuos siguen sin ser normales.
 
 ```{r}
 cpgram(mod2$residuals)
 ```
-
-
-
 
 ### Modelo 3
 
@@ -551,13 +507,8 @@ cpgram(mod3$residuals)
 
 Como vemos, este es el mejor modelo de los tres.
 
-
-
-
-
-
-
 ## Modelo estimado automáticamente
+
 **Compare el modelo elegido con un modelo ARIMA estimado automáticamente y comente los resultadosobtenidos.**
 
 ### Modelo 4
@@ -567,8 +518,6 @@ mod4=auto.arima(serie.t)
 mod4
 ```
 
-
-
 ```{r}
 plot(mod4)
 Acf(mod4$residuals)
@@ -577,21 +526,7 @@ jarque.bera.test(mod4$residuals)
 cpgram(mod4$residuals)
 ```
 
-
 La estiamción automática del modelo opta por una diferencia estacional, y un modelo (1,0,0)(0,1,1), con constante. Es estacionario e invertible. pero su AIC es mayor.
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## Pronóstico para lo que queda de año
 
@@ -606,24 +541,19 @@ pronostico
 plot(pronostico, main="Pronóstico (0,1,0) (0,1,1)")
 ```
 
-
-
-
 ## Descomposición trimestral de la serie
-**Realice una descomposición temporal de la serie de datos trimestrales, representela gráficamente, extraiga su ciclo-tendencia y estacionalidad, utilice RJDemetra y Prophet. Explique la intervención que propone RJDemetra. Muestre el resultado obtenido. Compare los resultados de este pronóstico con los del punto anterior.**
+
+**Realice una descomposición temporal de la serie de datos trimestrales, representela gráficamente, extraiga su ciclo-tendencia y estacionalidad, utilice RJDemetra y Prophet. Explique la intervención que propone RJDemetra. Muestre el resultado obtenido. Compare los resultados de este pronóstico con los del punto anterior. Presente la representación gráfica**
 
 RJDemetra es la interfaz de R para JDemetra+, que es el software estándar de la Unión Europea para el ajuste estacional y la descomposición de series temporales.
 
 Su gran ventaja es que no solo hace un modelo ARIMA, sino que realiza un proceso automático y extremadamente riguroso de:
 
-- Detección de Outliers: Identifica saltos bruscos (como el COVID-19) que podrían arruinar el modelo.
+-   Detección de Outliers: Identifica saltos bruscos (como el COVID-19) que podrían arruinar el modelo.
 
-- Efectos de Calendario: Ajusta si un mes tuvo más lunes o festivos de lo normal.
+-   Efectos de Calendario: Ajusta si un mes tuvo más lunes o festivos de lo normal.
 
-- Descomposición: Separa el PIB en su tendencia real, su ciclo estacional y el ruido.
-
-
-
+-   Descomposición: Separa el PIB en su tendencia real, su ciclo estacional y el ruido.
 
 ```{r}
 library(RJDemetra)
@@ -639,20 +569,19 @@ Ahora aplicamos la librería prophet.
 
 Prophet es una librería de código abierto desarrollada por el equipo de Core Data Science de Facebook. Su objetivo es hacer que el pronóstico de series temporales sea "fácil y automático".
 
-Sus ventajas son: 
+Sus ventajas son:
 
-- Robustez: Maneja increíblemente bien los valores atípicos (como la caída del PIB en 2020) y los datos faltantes.
+-   Robustez: Maneja increíblemente bien los valores atípicos (como la caída del PIB en 2020) y los datos faltantes.
 
-- Flexibilidad: A diferencia de ARIMA, que se "rompe" si hay huecos, Prophet trata el tiempo como una curva continua.
+-   Flexibilidad: A diferencia de ARIMA, que se "rompe" si hay huecos, Prophet trata el tiempo como una curva continua.
 
-- Componentes humanos: Permite añadir fácilmente efectos de festivos (como Navidad o el Día de Acción de Gracias) que suelen afectar mucho al consumo y al PIB.
-
+-   Componentes humanos: Permite añadir fácilmente efectos de festivos (como Navidad o el Día de Acción de Gracias) que suelen afectar mucho al consumo y al PIB.
 
 ```{r}
 library(prophet)
-ds = seq(as.Date('2002-01-01'), by ='quarter', length.out = length(serie.t))
-PIB=data.frame(ds, y = as.numeric(serie.t))
-colnames(PIB)=c("ds","y")
+ds = seq(as.Date('2002-01-01'), by = 'q', length.out = length(serie.t))
+
+PIB = data.frame(ds = ds, y = serie.t)
 head(PIB)
 ```
 
@@ -665,7 +594,6 @@ future <- make_future_dataframe(m, periods =3, freq ="quarter", include_history 
 head(future)
 ```
 
-
 ```{r}
 fcs_php <- predict(m, future)
 head(fcs_php)
@@ -675,6 +603,7 @@ head(fcs_php)
 plot(m, fcs_php)
 prophet_plot_components(m, fcs_php)
 ```
+
 A continuación, se muestra una tabla con todos los pronósticos realizados, para elegir el mejor:
 
 ```{r}
@@ -705,3 +634,176 @@ arima_error
 ```
 
 Como vemos, el mejor es el RJDemetra.
+
+
+Ahora mostramos los resultados en una tabla
+
+```{r}
+time = tail(future$ds,3)
+pronostico_php_df <- data.frame(prophet =tail(fcs_php$yhat,3))
+
+pronostico_rj_df <- data.frame(rj = head(mod5$final$forecasts[,1],3))
+
+pronostico_forecast_df = data.frame(pronostico$mean)
+
+pronosticos <- data.frame(time, pronostico_forecast_df, pronostico_php_df$prophet, pronostico_rj_df)
+
+colnames(pronosticos) <- c("time","forecast","prophet","rj")
+
+pronosticos
+```
+
+Veamos los errores respecto a la serie original:
+
+```{r}
+prophet_error=sum(abs(serie.t-c(fcs_php$yhat)[1:97]))
+prophet_error
+```
+```{r}
+rj_error=sum(abs(serie.t- mod5$decomposition$components[,1]))
+rj_error
+```
+
+```{r}
+arima_error=sum(abs(serie.t- mod4$fitted))
+arima_error
+```
+
+Vemos que es mejor el RJDemetra.
+
+
+
+
+
+## Regresión LOESS
+**Realice una regresión LOESS con diferentes grados de suavizado y analice los resultados. Repita el ejercicio para una base de splines. Presente la representación gráfica**
+
+
+
+
+```{r}
+
+plot(serie.t, main="Ajuste LOESS del PIB", ylab="Valor", xlab="Tiempo")
+lines(ts(mod_loess$fitted, frequency=4,start=c(2002,1)), col="green")
+lines(ts(loess50$fitted, frequency=4,start=c(2002,1)), col="red")
+lines(ts(loess75$fitted, frequency=4,start=c(2002,1)), col='purple')
+lines(ts(loess90$fitted, frequency=4,start=c(2002,1)), col='blue')
+
+# Añadir la leyenda
+legend("topleft", 
+       legend = c("Original", "LOESS Defecto", "Span 0.50", "Span 0.75", "Span 0.90"),
+       col = c("black", "green", "red", "purple", "blue"),
+       lty = 1,          # Indica que son líneas
+       lwd = 2,          # Grosor de la línea en la leyenda
+       cex = 0.8,        # Tamaño de la letra
+       bty = "n")        # "n" elimina el recuadro de la leyenda (opcional)
+```
+
+
+
+
+
+
+```{r}
+plot(1:97,serie.t)
+lines(smooth.spline(1:97,serie.t,spar=0.1),col="blue")
+lines(smooth.spline(1:97,serie.t),col="red")
+```
+
+
+
+```{r}
+spl=smooth.spline(1:97,serie.t)
+spl
+```
+```{r}
+# Pronostico
+predict(spl,94:97)
+```
+
+
+
+
+
+
+## Red Neuronal
+**Realice un pronostico para lo que queda de año utilizando una red neuronal grnn_forecasting y knn_forecasting. Incorpore los pronósticos en la tabla, y elija razonadamente el mejor **
+
+
+
+```{r}
+library(tsfgrnn)
+
+```
+
+```{r}
+pred_grnn <- grnn_forecasting(c(serie.t),h =3, lags =1:4)
+pred_grnn$prediction
+plot(pred_grnn)
+```
+
+```{r}
+library(tsfknn)
+```
+
+
+```{r}
+pred_knn <- knn_forecasting(c(serie.t), h =3, lags =1:4,k=3)
+plot(pred_knn)
+```
+
+
+
+
+Tabla de resultados:
+
+
+```{r}
+pronostico_GRNN <- round(as.numeric(pred_grnn$prediction), 2)
+pronostico_KNN <- round(as.numeric(pred_knn$prediction),2)
+pronosticos <- data.frame(time,pronostico_forecast_df,pronostico_php_df$prophet,pronostico_rj_df,pronostico_GRNN,pronostico_KNN)
+colnames(pronosticos) <- c("time","forecast","prophet","rj","GRNN","KNN")
+pronosticos
+```
+
+
+
+Evaluamos los últimos cuatro trimestres. Para ello, estimamos los modelos sin los últimos cuatro trimestres que pronosticamos con las redes neuronales y el rj_demetra. 
+
+El rj_demetra ofrece el resultado más preciso, como vemos a continuación:
+
+
+```{r}
+mod5_1 <- tramoseats(window(serie.t,end=c(2024,1)), spec = spec_ts)
+pred_knn_1 <- knn_forecasting(c(window(serie.t,end=c(2024,1))), h =4, lags =1:4,k=3)
+pred_grnn_1 <- grnn_forecasting(c(window(serie.t,end=c(2024,1))),h =4, lags =1:4)
+serie=c(window(serie.t,start=c(2024,2)))
+error_grnn=sum(abs(serie-as.numeric(pred_grnn_1$prediction)))
+error_grnn
+```
+
+```{r}
+error_knn=sum(abs(serie-as.numeric(pred_knn_1$prediction)))
+error_knn
+```
+
+```{r}
+pronostico_rj_1 <- data.frame(rj = head(mod5_1$final$forecasts[,1],3))
+rj_error=sum(abs(serie-pronostico_rj_1))
+rj_error
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
